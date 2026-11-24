@@ -54,7 +54,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions web = FirebaseOptions(
     apiKey: 'AIzaSyAXUdfGDglJvs9vaBaSfwHDHzp6aplKEf0',
-    appId: '1:658988110095:web:74dc872ae11dc190776e7a',
+    appId: '1:658988110095:web:24cf1e9c8aa757b9776e7a',
     messagingSenderId: '658988110095',
     projectId: 'restauro-student-app',
     authDomain: 'restauro-student-app.firebaseapp.com',
