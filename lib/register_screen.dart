@@ -1,63 +1,71 @@
 import 'package:flutter/material.dart';
-import 'demo_auth.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
 
   @override
-  State<RegisterScreen> createState() => _RegisterScreenState();
+  State<RegisterScreen> createState() =>
+      _RegisterScreenState();
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-  final TextEditingController usernameController = TextEditingController();
-  final TextEditingController passwordController = TextEditingController();
-  final TextEditingController confirmController = TextEditingController();
+  final formKey = GlobalKey<FormState>();
 
-  void showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
-  }
+  final emailController = TextEditingController();
+  final passwordController = TextEditingController();
+  final confirmController = TextEditingController();
 
-  void handleRegister() {
-    final username = usernameController.text.trim();
-    final password = passwordController.text;
-    final confirm = confirmController.text;
+  bool loading = false;
 
-    if (username.length < 3) {
-      showMessage('Username must contain at least 3 characters.');
-      return;
+  Future<void> register() async {
+    if (loading || !formKey.currentState!.validate()) return;
+
+    setState(() {
+      loading = true;
+    });
+
+    try {
+      await FirebaseAuth.instance.createUserWithEmailAndPassword(
+        email: emailController.text.trim(),
+        password: passwordController.text,
+      );
+
+      if (!mounted) return;
+
+      // Registration signs the account in.
+      // Close Register to reveal AuthGate's MainScreen.
+      Navigator.of(context).pop();
+    } on FirebaseAuthException catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Registration failed: ${error.code}'),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Unable to register. Please try again.',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          loading = false;
+        });
+      }
     }
-
-    if (username.toLowerCase() == 'admin') {
-      showMessage('The username "admin" is reserved.');
-      return;
-    }
-
-    if (password.length < 6) {
-      showMessage('Password must contain at least 6 characters.');
-      return;
-    }
-
-    if (confirm != password) {
-      showMessage('Confirm Password must match Password.');
-      return;
-    }
-
-    DemoAuth.register(username, password);
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Registration successful! You can now log in.'),
-      ),
-    );
-
-    Navigator.of(context).pop();
   }
 
   @override
   void dispose() {
-    usernameController.dispose();
+    emailController.dispose();
     passwordController.dispose();
     confirmController.dispose();
     super.dispose();
@@ -65,50 +73,103 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Register')),
-      body: Center(
-        child: SingleChildScrollView(
+    return PopScope(
+      canPop: !loading,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Register')),
+        body: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Icon(Icons.person_add, size: 80, color: Colors.green),
-              const SizedBox(height: 20),
-              TextField(
-                controller: usernameController,
-                decoration: const InputDecoration(
-                  labelText: 'Username',
-                  prefixIcon: Icon(Icons.person),
-                  border: OutlineInputBorder(),
+          child: Form(
+            key: formKey,
+            child: Column(
+              crossAxisAlignment:
+                  CrossAxisAlignment.stretch,
+              children: [
+                const Icon(
+                  Icons.person_add,
+                  size: 80,
+                  color: Colors.indigo,
                 ),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: passwordController,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Password',
-                  prefixIcon: Icon(Icons.lock),
-                  border: OutlineInputBorder(),
+                const SizedBox(height: 24),
+
+                TextFormField(
+                  controller: emailController,
+                  enabled: !loading,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: const InputDecoration(
+                    labelText: 'Email',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) {
+                    final email = value?.trim() ?? '';
+
+                    if (email.isEmpty ||
+                        !email.contains('@')) {
+                      return 'Enter a valid email address.';
+                    }
+
+                    return null;
+                  },
                 ),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: confirmController,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Confirm Password',
-                  prefixIcon: Icon(Icons.lock_outline),
-                  border: OutlineInputBorder(),
+                const SizedBox(height: 16),
+
+                TextFormField(
+                  controller: passwordController,
+                  enabled: !loading,
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Password',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) {
+                    if (value == null ||
+                        value.trim().isEmpty ||
+                        value.length < 6) {
+                      return 'Use at least 6 characters.';
+                    }
+
+                    return null;
+                  },
                 ),
-              ),
-              const SizedBox(height: 20),
-              ElevatedButton(
-                onPressed: handleRegister,
-                child: const Text('Register'),
-              ),
-            ],
+                const SizedBox(height: 16),
+
+                TextFormField(
+                  controller: confirmController,
+                  enabled: !loading,
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Confirm Password',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) {
+                    if (value == null || value.isEmpty) {
+                      return 'Confirm your password.';
+                    }
+
+                    if (value != passwordController.text) {
+                      return 'Passwords do not match.';
+                    }
+
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 24),
+
+                ElevatedButton(
+                  onPressed: loading ? null : register,
+                  child: Text(
+                    loading ? 'Creating account...' : 'Register',
+                  ),
+                ),
+
+                TextButton(
+                  onPressed: loading
+                      ? null
+                      : () => Navigator.of(context).pop(),
+                  child: const Text('Back to Login'),
+                ),
+              ],
+            ),
           ),
         ),
       ),
